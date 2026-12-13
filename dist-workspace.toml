@@ -23,3 +23,7 @@ install-path = "CARGO_HOME"
 publish-jobs = ["homebrew"]
 # Whether to install an updater program
 install-updater = false
+
+# Runners that replace the dist defaults (GitHub retired macos-14)
+[dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15"
