@@ -4,8 +4,9 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use time::OffsetDateTime;
 use time::format_description::modifier::{
-    Day, Hour, Minute, Month, MonthRepr, OffsetHour, OffsetMinute, Period, Second, Weekday,
-    WeekdayRepr, Year, YearRepr,
+    CalendarYearFullExtendedRange, CalendarYearLastTwo, Day, Hour12, Hour24, Minute, MonthLong,
+    MonthNumerical, MonthShort, OffsetHour, OffsetMinute, Period, Second, WeekdayLong,
+    WeekdayShort,
 };
 use time::format_description::well_known::Rfc3339;
 use time::format_description::{Component, OwnedFormatItem};
@@ -95,13 +96,13 @@ fn translate_strftime_uncached(format: &str) -> Result<Vec<OwnedFormatItem>, Err
     use OwnedFormatItem as Item;
 
     let mut items = Vec::new();
-    let mut literal = Vec::new();
+    let mut literal = String::new();
     let mut chars = format.chars().peekable();
 
-    let flush_literal = |items: &mut Vec<Item>, buf: &mut Vec<u8>| {
+    let flush_literal = |items: &mut Vec<Item>, buf: &mut String| {
         if !buf.is_empty() {
-            let data = std::mem::take(buf).into_boxed_slice();
-            items.push(Item::Literal(data));
+            let data = std::mem::take(buf).into_boxed_str();
+            items.push(Item::StringLiteral(data));
         }
     };
 
@@ -117,39 +118,25 @@ fn translate_strftime_uncached(format: &str) -> Result<Vec<OwnedFormatItem>, Err
             flush_literal(&mut items, &mut literal);
 
             match code {
-                '%' => literal.push(b'%'),
-                'Y' => items.push(Component::Year(Year::default()).into()),
-                'y' => {
-                    let mut year = Year::default();
-                    year.repr = YearRepr::LastTwo;
-                    items.push(Component::Year(year).into());
-                }
-                'm' => items.push(Component::Month(Month::default()).into()),
-                'b' => {
-                    let mut month = Month::default();
-                    month.repr = MonthRepr::Short;
-                    items.push(Component::Month(month).into());
-                }
-                'B' => {
-                    let mut month = Month::default();
-                    month.repr = MonthRepr::Long;
-                    items.push(Component::Month(month).into());
-                }
+                '%' => literal.push('%'),
+                'Y' => items.push(
+                    Component::CalendarYearFullExtendedRange(
+                        CalendarYearFullExtendedRange::default(),
+                    )
+                    .into(),
+                ),
+                'y' => items
+                    .push(Component::CalendarYearLastTwo(CalendarYearLastTwo::default()).into()),
+                'm' => items.push(Component::MonthNumerical(MonthNumerical::default()).into()),
+                'b' => items.push(Component::MonthShort(MonthShort::default()).into()),
+                'B' => items.push(Component::MonthLong(MonthLong::default()).into()),
                 'd' => items.push(Component::Day(Day::default()).into()),
-                'H' => items.push(Component::Hour(Hour::default()).into()),
-                'I' => {
-                    let mut hour = Hour::default();
-                    hour.is_12_hour_clock = true;
-                    items.push(Component::Hour(hour).into());
-                }
+                'H' => items.push(Component::Hour24(Hour24::default()).into()),
+                'I' => items.push(Component::Hour12(Hour12::default()).into()),
                 'M' => items.push(Component::Minute(Minute::default()).into()),
                 'S' => items.push(Component::Second(Second::default()).into()),
-                'a' => {
-                    let mut weekday = Weekday::default();
-                    weekday.repr = WeekdayRepr::Short;
-                    items.push(Component::Weekday(weekday).into());
-                }
-                'A' => items.push(Component::Weekday(Weekday::default()).into()),
+                'a' => items.push(Component::WeekdayShort(WeekdayShort::default()).into()),
+                'A' => items.push(Component::WeekdayLong(WeekdayLong::default()).into()),
                 'p' => {
                     let mut period = Period::default();
                     period.is_uppercase = true;
@@ -162,28 +149,33 @@ fn translate_strftime_uncached(format: &str) -> Result<Vec<OwnedFormatItem>, Err
                 }
                 'R' => {
                     // Inline %H:%M to avoid recursion
-                    items.push(Component::Hour(Hour::default()).into());
-                    literal.push(b':');
+                    items.push(Component::Hour24(Hour24::default()).into());
+                    literal.push(':');
                     flush_literal(&mut items, &mut literal);
                     items.push(Component::Minute(Minute::default()).into());
                 }
                 'T' => {
                     // Inline %H:%M:%S to avoid recursion
-                    items.push(Component::Hour(Hour::default()).into());
-                    literal.push(b':');
+                    items.push(Component::Hour24(Hour24::default()).into());
+                    literal.push(':');
                     flush_literal(&mut items, &mut literal);
                     items.push(Component::Minute(Minute::default()).into());
-                    literal.push(b':');
+                    literal.push(':');
                     flush_literal(&mut items, &mut literal);
                     items.push(Component::Second(Second::default()).into());
                 }
                 'F' => {
                     // Inline %Y-%m-%d to avoid recursion
-                    items.push(Component::Year(Year::default()).into());
-                    literal.push(b'-');
+                    items.push(
+                        Component::CalendarYearFullExtendedRange(
+                            CalendarYearFullExtendedRange::default(),
+                        )
+                        .into(),
+                    );
+                    literal.push('-');
                     flush_literal(&mut items, &mut literal);
-                    items.push(Component::Month(Month::default()).into());
-                    literal.push(b'-');
+                    items.push(Component::MonthNumerical(MonthNumerical::default()).into());
+                    literal.push('-');
                     flush_literal(&mut items, &mut literal);
                     items.push(Component::Day(Day::default()).into());
                 }
@@ -207,7 +199,7 @@ fn translate_strftime_uncached(format: &str) -> Result<Vec<OwnedFormatItem>, Err
                 }
             }
         } else {
-            literal.extend(ch.to_string().bytes());
+            literal.push(ch);
         }
     }
 
@@ -261,6 +253,24 @@ mod tests {
         let value = Value::from("2025-10-01T12:08:00+02:00");
         let rendered = format_date(value, "%a, %d %B %Y %H:%M".to_string()).unwrap();
         assert_eq!(rendered.as_str().unwrap(), "Wed, 01 October 2025 12:08");
+    }
+
+    #[test]
+    fn formats_every_supported_strftime_token() {
+        let format = "%Y|%y|%m|%b|%B|%d|%H|%I|%M|%S|%a|%A|%p|%P|%R|%T|%F|%z|%%|ώρα";
+        for (input, expected) in [
+            (
+                "2025-03-05T00:08:09+02:00",
+                "2025|25|03|Mar|March|05|00|12|08|09|Wed|Wednesday|AM|am|00:08|00:08:09|2025-03-05|+0200|%|ώρα",
+            ),
+            (
+                "0987-11-30T15:04:05-03:30",
+                "0987|87|11|Nov|November|30|15|03|04|05|Fri|Friday|PM|pm|15:04|15:04:05|0987-11-30|-0330|%|ώρα",
+            ),
+        ] {
+            let rendered = format_date(Value::from(input), format.to_string()).unwrap();
+            assert_eq!(rendered.as_str().unwrap(), expected);
+        }
     }
 
     #[test]

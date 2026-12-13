@@ -47,7 +47,7 @@ render = [
 
 [dependencies]
 anyhow = "1"
-time = { version = "0.3", features = ["parsing", "formatting", "macros"] }
+time = { version = "0.3.55", features = ["parsing", "formatting", "macros"] }
 
 clap = { version = "4.6", features = ["derive"], optional = true }
 serde = { version = "1", features = ["derive"], optional = true }

@@ -6,7 +6,7 @@ pub fn parse_format(value: &str) -> Result<()> {
         return Ok(());
     }
 
-    let items = format_description::parse(value)?;
+    let items = format_description::parse_borrowed::<1>(value)?;
     if !items
         .iter()
         .any(|item| matches!(item, FormatItem::Component(_)))

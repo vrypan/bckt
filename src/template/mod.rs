@@ -43,12 +43,13 @@ pub fn environment(config: &Config) -> Result<Environment<'static>> {
                 });
             }
 
-            let description = time::format_description::parse(format).map_err(|err| {
-                minijinja::Error::new(
-                    ErrorKind::InvalidOperation,
-                    format!("invalid date format '{format}' passed to now(): {err}"),
-                )
-            })?;
+            let description =
+                time::format_description::parse_borrowed::<1>(format).map_err(|err| {
+                    minijinja::Error::new(
+                        ErrorKind::InvalidOperation,
+                        format!("invalid date format '{format}' passed to now(): {err}"),
+                    )
+                })?;
 
             OffsetDateTime::now_utc()
                 .format(&description)

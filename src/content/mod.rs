@@ -279,8 +279,9 @@ fn parse_post_date(date_str: &str, config: &Config, origin: &Path) -> Result<Off
         return Ok(datetime);
     }
 
-    let naive_format = format_description::parse("[year]-[month]-[day] [hour]:[minute]:[second]")
-        .expect("static datetime format to parse");
+    let naive_format =
+        format_description::parse_borrowed::<1>("[year]-[month]-[day] [hour]:[minute]:[second]")
+            .expect("static datetime format to parse");
 
     if let Ok(datetime) = PrimitiveDateTime::parse(date_str, &naive_format) {
         let offset = config.default_offset().with_context(|| {
@@ -374,7 +375,7 @@ fn parse_offset_str(value: &str) -> Result<UtcOffset> {
 
     if let Ok(offset) = UtcOffset::parse(
         &normalized,
-        &format_description::parse("[offset_hour sign:mandatory]:[offset_minute]")
+        &format_description::parse_borrowed::<1>("[offset_hour sign:mandatory]:[offset_minute]")
             .expect("offset format to parse"),
     ) {
         return Ok(offset);
@@ -382,8 +383,10 @@ fn parse_offset_str(value: &str) -> Result<UtcOffset> {
 
     if let Ok(offset) = UtcOffset::parse(
         &normalized,
-        &format_description::parse("[offset_hour sign:mandatory]:[offset_minute]:[offset_second]")
-            .expect("offset format to parse"),
+        &format_description::parse_borrowed::<1>(
+            "[offset_hour sign:mandatory]:[offset_minute]:[offset_second]",
+        )
+        .expect("offset format to parse"),
     ) {
         return Ok(offset);
     }

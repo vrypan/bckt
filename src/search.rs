@@ -90,7 +90,7 @@ pub fn build_index(config: &Config, posts: &[Post]) -> Result<SearchIndexArtifac
         None
     } else {
         Some(
-            format_description::parse(&config.date_format).with_context(|| {
+            format_description::parse_borrowed::<1>(&config.date_format).with_context(|| {
                 format!(
                     "invalid date_format '{}' while building search index",
                     config.date_format
