@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.3]
+
+### Fixed
+
+- **Listing pages load attachments from the site being viewed.** Since 0.8.2,
+  images and downloads in post bodies used the full `base_url` on the
+  homepage, numbered pages, tags, and archives, so `bckt dev` loaded them from
+  the live site and unpublished ones were broken. Listings now use
+  root-relative URLs (`/2026/01/01/post/image.png`), including the subpath
+  when `base_url` has one. Feeds keep absolute URLs; individual post pages are
+  unchanged.
+
+The next `bckt render` updates existing listing pages; `--force` isn't needed.
+
 ## [0.8.2]
 
 A correctness release: stale output, invalid feeds, and a few ways to lose
