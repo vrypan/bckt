@@ -18,7 +18,7 @@ static DATE_FORMAT_CACHE: LazyLock<Mutex<HashMap<String, OwnedFormatItem>>> =
 
 use crate::config::Config;
 use crate::content::Post;
-use crate::utils::absolute_url;
+use crate::utils::{absolute_url, extract_base_path};
 
 use super::outputs::{Inventory, relative_output};
 use super::templates::render_template_with_scope;
@@ -221,11 +221,12 @@ pub(super) fn build_post_summary(config: &Config, post: &Post) -> Result<PostSum
         .context("failed to format RFC3339 date")?;
 
     // Summaries render on listing pages outside the post's directory, so
-    // attachment references must be absolute rather than post-relative.
+    // attachment references must be root-relative rather than post-relative.
+    // Leave out the host so previews load local files, not the live site's.
     let body = att_to_absolute(
         &post.body_html,
         &post.permalink,
-        &config.base_url,
+        &extract_base_path(&config.base_url),
         &post.attached,
         true,
     );

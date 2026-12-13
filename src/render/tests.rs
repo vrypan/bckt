@@ -1955,18 +1955,20 @@ fn setup_summary_attachment_site(root: &Path, base_url: &str) {
     );
 }
 
-fn assert_summary_attachment_urls(root: &Path, pages: &[&str], base_url: &str) {
+fn assert_summary_attachment_urls(root: &Path, pages: &[&str], base_path: &str) {
     for page in pages {
         let html = fs::read_to_string(root.join("html").join(page)).unwrap();
         for expected in SUMMARY_ATTACHMENT_URLS {
-            let expected = expected.replace("{base}", base_url);
+            let expected = expected.replace("{base}", base_path);
             assert!(html.contains(&expected), "{page} lacks {expected}: {html}");
         }
         assert!(!html.contains("blog/blog"), "{page}: {html}");
+        // The host would make local previews load attachments from the live site.
+        assert!(!html.contains("https://example.com"), "{page}: {html}");
     }
 }
 
-fn check_summary_attachment_site(base_url: &str) {
+fn check_summary_attachment_site(base_url: &str, base_path: &str) {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
     setup_summary_attachment_site(root, base_url);
@@ -1977,11 +1979,11 @@ fn check_summary_attachment_site(base_url: &str) {
         "2024/index.html",
         "2024/01/index.html",
     ];
-    assert_summary_attachment_urls(root, &listings, base_url);
+    assert_summary_attachment_urls(root, &listings, base_path);
 
     write_dated_post(root, "later", "2024-01-02T00:00:00Z", "Later");
     render_with(root, true, false, BuildMode::Changed).unwrap();
-    assert_summary_attachment_urls(root, &["page/1/index.html"], base_url);
+    assert_summary_attachment_urls(root, &["page/1/index.html"], base_path);
 
     let post_page = fs::read_to_string(root.join("html/2024/01/01/media/index.html")).unwrap();
     assert!(post_page.contains("src=\"images/pic.png\""), "{post_page}");
@@ -1996,12 +1998,12 @@ fn check_summary_attachment_site(base_url: &str) {
 
 #[test]
 fn summary_attachment_root_listing_urls() {
-    check_summary_attachment_site("https://example.com");
+    check_summary_attachment_site("https://example.com", "");
 }
 
 #[test]
 fn summary_attachment_subpath_listing_urls() {
-    check_summary_attachment_site("https://example.com/blog");
+    check_summary_attachment_site("https://example.com/blog", "/blog");
 }
 
 const ARCHIVE_GLOBAL_MARKUP: &str =
